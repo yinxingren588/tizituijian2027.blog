@@ -10,6 +10,7 @@ export interface Props {
   publishedTime?: string;
   modifiedTime?: string;
   articleAuthor?: string;
+  noindex?: boolean;
   schemaJson?: Record<string, any> | Record<string, any>[];
 }
 
@@ -22,6 +23,7 @@ const {
   publishedTime,
   modifiedTime,
   articleAuthor = SITE_CONFIG.author,
+  noindex = false,
   schemaJson,
 } = Astro.props;
 
@@ -74,10 +76,20 @@ const schemasToRender = schemaJson
 <meta name="author" content={articleAuthor} />
 <link rel="canonical" href={resolvedCanonical} />
 
-<!-- 搜索引擎爬虫指示 (Bingbot 专项优化：允许大图、完整摘要) -->
-<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
-<meta name="bingbot" content="index, follow, max-snippet:-1, max-image-preview:large" />
-<meta name="googlebot" content="index, follow, max-snippet:-1, max-image-preview:large" />
+<!-- 搜索引擎爬虫指示 (Bingbot 专项优化：允许大图、完整摘要；404 页面自动 noindex) -->
+{noindex ? (
+  <>
+    <meta name="robots" content="noindex, follow" />
+    <meta name="bingbot" content="noindex, follow" />
+    <meta name="googlebot" content="noindex, follow" />
+  </>
+) : (
+  <>
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+    <meta name="bingbot" content="index, follow, max-snippet:-1, max-image-preview:large" />
+    <meta name="googlebot" content="index, follow, max-snippet:-1, max-image-preview:large" />
+  </>
+)}
 
 <!-- Bing IndexNow 自动发现与推送凭证关联 -->
 <link rel="indexnow" href="/e9a8f273b1454c5e89d14f2a781290bc.txt" />

@@ -7,7 +7,7 @@ import ClientsSection from '../components/ClientsSection.astro';
 import FaqSection from '../components/FaqSection.astro';
 import ArticleCard from '../components/ArticleCard.astro';
 import { LADDERS_DATA } from '../data/ladders';
-import { FAQS_DATA } from '../data/faqs';
+import { FAQS_DATA, ALL_FAQS } from '../data/faqs';
 import { getCollection } from 'astro:content';
 import '../styles/global.css';
 
@@ -33,7 +33,7 @@ const itemListSchema = {
     'position': item.rank,
     'name': item.name,
     'description': item.summary,
-    'url': `https://tizituijian2027.blog/ranking/`,
+    'url': `https://tizituijian2027.blog${item.reviewSlug}`,
   })),
 };
 
@@ -64,7 +64,7 @@ const faqSchema = {
       <!-- 状态指示条 -->
       <div class="inline-flex items-center space-x-2 px-4 py-1.5 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200 mb-6 shadow-sm">
         <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-        <span>2027 年度最新实测发布 · 真实多省市晚高峰压测数据</span>
+        <span>2026年12月最新复测 · 面向 2027 年度全国多省市晚高峰实测发布</span>
       </div>
 
       <!-- 核心 H1 标题：严格匹配目标搜索关键词 "2027梯子推荐" -->
@@ -274,7 +274,7 @@ const faqSchema = {
           href="/faq/"
           class="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-sm bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition-colors"
         >
-          <span>📚 查看全部 58 道分类百科问答与排障指南</span>
+          <span>📚 查看全部 {ALL_FAQS.length} 道分类百科问答与排障指南</span>
           <span>→</span>
         </a>
       </div>
@@ -296,12 +296,13 @@ const faqSchema = {
         </a>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {sortedPosts.slice(0, 3).map((post) => (
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {sortedPosts.slice(0, 6).map((post) => (
           <ArticleCard
             title={post.data.title}
             description={post.data.description}
             pubDate={post.data.pubDate}
+            updatedDate={post.data.updatedDate}
             slug={post.slug}
             author={post.data.author}
             tags={post.data.tags}

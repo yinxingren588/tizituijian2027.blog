@@ -48,6 +48,24 @@ for (const item of ALL_FAQS) {
       </p>
     </header>
 
+    <!-- 实时搜索框 -->
+    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mb-5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+      <div class="relative flex-1">
+        <input
+          type="text"
+          id="faq-search-input"
+          placeholder="输入关键词快速搜索问答（例如：DNS泄漏、ChatGPT、TUN模式、小火箭、倍率、跑路）..."
+          class="w-full bg-slate-50 text-slate-900 placeholder-slate-400 text-xs sm:text-sm rounded-xl px-4 py-2.5 pl-10 border border-slate-200 focus:bg-white focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+        />
+        <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+      </div>
+      <span class="text-xs font-mono text-sky-700 bg-sky-50 px-3 py-2 rounded-xl border border-sky-200 shrink-0 text-center" id="faq-match-count">
+        当前显示 {ALL_FAQS.length} 道问答
+      </span>
+    </div>
+
     <!-- 5 大分类导航筛选卡片 -->
     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 mb-8" id="faq-category-tabs">
       <button
@@ -87,7 +105,11 @@ for (const item of ALL_FAQS) {
 
             <div class="space-y-3">
               {items.map((faq) => (
-                <details class="group glass-card rounded-2xl p-5 transition-all duration-200 open:border-sky-400">
+                <details
+                  class="group glass-card rounded-2xl p-5 transition-all duration-200 open:border-sky-400"
+                  data-faq-item
+                  data-faq-search={`${faq.q} ${faq.summary} ${faq.tags.join(' ')} ${faq.category}`.toLowerCase()}
+                >
                   <summary class="flex items-center justify-between cursor-pointer font-bold text-sm sm:text-base text-slate-900 group-hover:text-sky-600 transition-colors list-none">
                     <span class="pr-4">{faq.q}</span>
                     <span class="text-sky-600 text-xl font-mono transition-transform duration-200 group-open:rotate-45 shrink-0">+</span>
@@ -118,6 +140,12 @@ for (const item of ALL_FAQS) {
       })}
     </div>
 
+    <div id="faq-empty-state" class="hidden p-10 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-2 my-8">
+      <div class="text-3xl">🤔</div>
+      <p class="text-sm font-bold text-slate-800">没有检索到相关 FAQ 问题</p>
+      <p class="text-xs text-slate-500">请尝试更换更简短的关键词，或切换回“全部问题”分类浏览。</p>
+    </div>
+
     <div class="mt-12 p-6 sm:p-8 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-4">
       <h2 class="text-xl font-bold text-slate-900">看完原理准备选购高速稳定的专线梯子？</h2>
       <p class="text-xs sm:text-sm text-slate-600 max-w-lg mx-auto">
@@ -144,23 +172,60 @@ for (const item of ALL_FAQS) {
     document.addEventListener('DOMContentLoaded', () => {
       const btns = document.querySelectorAll('.faq-cat-btn');
       const sections = document.querySelectorAll('[data-faq-section]');
+      const searchInput = document.getElementById('faq-search-input');
+      const countEl = document.getElementById('faq-match-count');
+      const emptyEl = document.getElementById('faq-empty-state');
+
+      let currentCat = 'all';
+      let currentQuery = '';
+
+      function applyFaqFilter() {
+        let totalVisible = 0;
+
+        sections.forEach((sec) => {
+          const secName = sec.getAttribute('data-faq-section');
+          const catMatch = currentCat === 'all' || currentCat === secName;
+          const items = sec.querySelectorAll('[data-faq-item]');
+          let secVisible = 0;
+
+          items.forEach((item) => {
+            const haystack = item.getAttribute('data-faq-search') || '';
+            const queryMatch = !currentQuery || haystack.includes(currentQuery);
+            if (catMatch && queryMatch) {
+              item.style.display = '';
+              secVisible++;
+              totalVisible++;
+            } else {
+              item.style.display = 'none';
+            }
+          });
+
+          sec.style.display = secVisible > 0 ? '' : 'none';
+        });
+
+        if (countEl) countEl.innerText = `当前显示 ${totalVisible} 道问答`;
+        if (emptyEl) emptyEl.classList.toggle('hidden', totalVisible > 0);
+      }
 
       btns.forEach((btn) => {
         btn.addEventListener('click', () => {
-          const target = btn.getAttribute('data-faq-cat') || 'all';
+          currentCat = btn.getAttribute('data-faq-cat') || 'all';
           btns.forEach((b) => {
             b.classList.remove('bg-sky-500', 'text-white', 'border-sky-500', 'shadow-sm');
             b.classList.add('bg-white', 'text-slate-700', 'border-slate-200');
           });
           btn.classList.remove('bg-white', 'text-slate-700', 'border-slate-200');
           btn.classList.add('bg-sky-500', 'text-white', 'border-sky-500', 'shadow-sm');
-
-          sections.forEach((sec) => {
-            const name = sec.getAttribute('data-faq-section');
-            sec.style.display = target === 'all' || target === name ? '' : 'none';
-          });
+          applyFaqFilter();
         });
       });
+
+      if (searchInput) {
+        searchInput.addEventListener('input', (e) => {
+          currentQuery = e.target.value.toLowerCase().trim();
+          applyFaqFilter();
+        });
+      }
     });
   </script>
 </BaseLayout>

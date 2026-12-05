@@ -1,21 +1,57 @@
 ---
 import { LADDERS_DATA } from '../data/ladders';
+
+const parsePriceNum = (priceStr: string) => {
+  const m = priceStr.match(/[\d.]+/);
+  return m ? parseFloat(m[0]) : 9999;
+};
 ---
 
 <div class="space-y-4">
-  <!-- 表格上方的快速筛选与搜索交互栏 -->
-  <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200">
-    <div class="flex items-center space-x-2">
-      <span class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+  <!-- 表格上方的快速筛选、排序与搜索交互栏 -->
+  <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200">
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="text-sm font-bold text-slate-900 flex items-center gap-1.5 mr-1">
         <span>⚡ 梯子快速检索</span>
         <span class="text-xs text-sky-700 bg-sky-50 px-2 py-0.5 rounded-full border border-sky-200 font-mono" id="table-count-badge">
           共 {LADDERS_DATA.length} 款
         </span>
       </span>
+
+      <div class="flex flex-wrap items-center gap-1.5" id="table-sort-group">
+        <button
+          type="button"
+          class="table-sort-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-sky-500 text-white shadow-sm transition-colors"
+          data-sort="rank"
+        >
+          默认排名
+        </button>
+        <button
+          type="button"
+          class="table-sort-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 transition-colors"
+          data-sort="speed"
+        >
+          速率最高
+        </button>
+        <button
+          type="button"
+          class="table-sort-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 transition-colors"
+          data-sort="price"
+        >
+          起步价最低
+        </button>
+        <button
+          type="button"
+          class="table-sort-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 transition-colors"
+          data-sort="rating"
+        >
+          评分最高
+        </button>
+      </div>
     </div>
 
     <!-- 搜索输入框 -->
-    <div class="relative flex-1 sm:max-w-xs">
+    <div class="relative flex-1 lg:max-w-xs">
       <input
         type="text"
         id="table-search-input"
@@ -43,14 +79,19 @@ import { LADDERS_DATA } from '../data/ladders';
           <th class="p-4 text-center whitespace-nowrap">套餐详情 / 官网</th>
         </tr>
       </thead>
-      <tbody class="divide-y divide-slate-200">
+      <tbody class="divide-y divide-slate-200" id="comparison-table-body">
         {LADDERS_DATA.map((item) => {
           const hasCoupon = Boolean(item.couponCode && !item.couponCode.includes('自带'));
+          const priceNum = parsePriceNum(item.priceRaw || item.monthlyPrice);
           return (
             <tr
               class="comparison-row hover:bg-sky-50/40 transition-colors"
               data-brand-row
               data-category={item.category}
+              data-rank={item.rank}
+              data-speed={item.speedMbps}
+              data-price={priceNum}
+              data-rating={item.rating}
               data-search-term={`${item.name} ${item.lineType} ${item.traffic} ${item.monthlyPrice} ${item.annualDiscount || ''} ${item.couponCode || ''} ${item.protocols.join(' ')} ${item.streamingUnlock.join(' ')} ${item.features.join(' ')}`.toLowerCase()}
             >
               <!-- 梯子名称 -->
@@ -163,6 +204,11 @@ import { LADDERS_DATA } from '../data/ladders';
             </tr>
           );
         })}
+        <tr id="table-empty-row" class="hidden">
+          <td colspan="8" class="p-8 text-center text-sm text-slate-500">
+            未检索到匹配的梯子品牌，请尝试清空关键词或更换协议/价格关键词。
+          </td>
+        </tr>
       </tbody>
     </table>
   </div>
@@ -171,28 +217,70 @@ import { LADDERS_DATA } from '../data/ladders';
 <script is:inline>
   document.addEventListener('DOMContentLoaded', () => {
     const searchInput = document.getElementById('table-search-input');
-    const tableRows = document.querySelectorAll('[data-brand-row]');
+    const tbody = document.getElementById('comparison-table-body');
+    const emptyRow = document.getElementById('table-empty-row');
     const countBadge = document.getElementById('table-count-badge');
+    const sortBtns = document.querySelectorAll('.table-sort-btn');
 
-    if (searchInput && tableRows.length) {
-      searchInput.addEventListener('input', (e) => {
-        const query = e.target.value.toLowerCase().trim();
-        let visibleCount = 0;
+    if (!tbody) return;
+    const rows = Array.from(tbody.querySelectorAll('[data-brand-row]'));
 
-        tableRows.forEach((row) => {
-          const term = row.getAttribute('data-search-term') || '';
-          if (!query || term.includes(query)) {
-            row.style.display = '';
-            visibleCount++;
-          } else {
-            row.style.display = 'none';
-          }
-        });
+    function updateFilter() {
+      const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
+      let visibleCount = 0;
 
-        if (countBadge) {
-          countBadge.innerText = `显示 ${visibleCount} 款`;
+      rows.forEach((row) => {
+        const term = row.getAttribute('data-search-term') || '';
+        if (!query || term.includes(query)) {
+          row.style.display = '';
+          visibleCount++;
+        } else {
+          row.style.display = 'none';
         }
       });
+
+      if (emptyRow) {
+        emptyRow.classList.toggle('hidden', visibleCount > 0);
+      }
+
+      if (countBadge) {
+        countBadge.innerText = `显示 ${visibleCount} 款`;
+      }
+    }
+
+    function sortRows(mode) {
+      rows.sort((a, b) => {
+        if (mode === 'speed') {
+          return Number(b.getAttribute('data-speed')) - Number(a.getAttribute('data-speed'));
+        }
+        if (mode === 'price') {
+          return Number(a.getAttribute('data-price')) - Number(b.getAttribute('data-price'));
+        }
+        if (mode === 'rating') {
+          const diff = Number(b.getAttribute('data-rating')) - Number(a.getAttribute('data-rating'));
+          if (diff !== 0) return diff;
+          return Number(a.getAttribute('data-rank')) - Number(b.getAttribute('data-rank'));
+        }
+        return Number(a.getAttribute('data-rank')) - Number(b.getAttribute('data-rank'));
+      });
+
+      rows.forEach((row) => tbody.insertBefore(row, emptyRow));
+    }
+
+    sortBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sortBtns.forEach((b) => {
+          b.classList.remove('bg-sky-500', 'text-white', 'shadow-sm');
+          b.classList.add('bg-white', 'text-slate-700', 'border', 'border-slate-200');
+        });
+        btn.classList.remove('bg-white', 'text-slate-700', 'border', 'border-slate-200');
+        btn.classList.add('bg-sky-500', 'text-white', 'shadow-sm');
+        sortRows(btn.getAttribute('data-sort') || 'rank');
+      });
+    });
+
+    if (searchInput) {
+      searchInput.addEventListener('input', updateFilter);
     }
   });
 </script>

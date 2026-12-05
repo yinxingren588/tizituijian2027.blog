@@ -4,6 +4,20 @@ import Breadcrumb from '../components/Breadcrumb.astro';
 import { SITE_CONFIG } from '../data/site';
 import '../styles/global.css';
 
+export interface TocHeading {
+  depth: number;
+  slug: string;
+  text: string;
+}
+
+export interface RelatedArticle {
+  slug: string;
+  title: string;
+  description: string;
+  pubDate: Date;
+  tags: string[];
+}
+
 export interface Props {
   title: string;
   description: string;
@@ -12,6 +26,10 @@ export interface Props {
   author?: string;
   tags?: string[];
   canonicalUrl?: string;
+  headings?: TocHeading[];
+  wordCount?: number;
+  readingMinutes?: number;
+  relatedPosts?: RelatedArticle[];
 }
 
 const {
@@ -22,6 +40,10 @@ const {
   author = SITE_CONFIG.author,
   tags = [],
   canonicalUrl,
+  headings = [],
+  wordCount,
+  readingMinutes,
+  relatedPosts = [],
 } = Astro.props;
 
 const isoPubDate = pubDate.toISOString();
@@ -30,6 +52,7 @@ const displayPubDate = pubDate.toISOString().split('T')[0];
 const displayModDate = (updatedDate || pubDate).toISOString().split('T')[0];
 
 const pageUrl = canonicalUrl || Astro.url.href;
+const tocItems = headings.filter((h) => h.depth === 2 || h.depth === 3);
 
 // 针对 Bing 和 Google 的 Article 结构化数据 (BlogPosting)
 const articleSchema = {
@@ -44,6 +67,7 @@ const articleSchema = {
   },
   'datePublished': isoPubDate,
   'dateModified': isoModDate,
+  ...(wordCount ? { 'wordCount': wordCount } : {}),
   'author': {
     '@type': 'Organization',
     'name': author,
@@ -77,6 +101,14 @@ const breadcrumbItems = [
   articleAuthor={author}
   schemaJson={articleSchema}
 >
+  <!-- 顶部阅读进度条 -->
+  <div class="fixed top-0 left-0 right-0 h-1 z-[60] bg-transparent pointer-events-none">
+    <div
+      id="article-reading-progress"
+      class="h-full w-0 bg-gradient-to-r from-sky-500 via-blue-500 to-indigo-600 transition-[width] duration-75"
+    ></div>
+  </div>
+
   <div class="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
     <!-- 面包屑导航 -->
     <Breadcrumb items={breadcrumbItems} />
@@ -95,7 +127,11 @@ const breadcrumbItems = [
         {title}
       </h1>
 
-      <div class="flex flex-wrap items-center gap-4 text-xs sm:text-sm text-slate-500">
+      <p class="text-sm sm:text-base text-slate-600 leading-relaxed mb-5 bg-slate-50 p-4 rounded-xl border border-slate-200">
+        {description}
+      </p>
+
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs sm:text-sm text-slate-500">
         <span class="flex items-center space-x-1">
           <span>✍️ 作者：</span>
           <strong class="text-slate-800">{author}</strong>
@@ -108,17 +144,62 @@ const breadcrumbItems = [
         {updatedDate && (
           <>
             <span>•</span>
-            <span class="flex items-center space-x-1 text-sky-600">
+            <span class="flex items-center space-x-1 text-sky-600 font-medium">
               <span>🔄 最近更新：</span>
               <time datetime={isoModDate}>{displayModDate}</time>
+            </span>
+          </>
+        )}
+        {readingMinutes && (
+          <>
+            <span>•</span>
+            <span class="flex items-center space-x-1 text-slate-600">
+              <span>⏱️ 预计阅读：{readingMinutes} 分钟</span>
+              {wordCount && <span class="text-slate-400">（约 {wordCount.toLocaleString()} 字）</span>}
             </span>
           </>
         )}
       </div>
     </header>
 
+    <!-- 自动生成的文章目录导航 (TOC) -->
+    {tocItems.length >= 3 && (
+      <details open class="mb-8 rounded-2xl bg-slate-50/90 border border-slate-200 p-5">
+        <summary class="cursor-pointer font-bold text-sm sm:text-base text-slate-900 flex items-center justify-between list-none">
+          <span class="flex items-center gap-2">
+            <span>📑 本文核心目录</span>
+            <span class="text-xs font-mono text-sky-700 bg-sky-50 px-2 py-0.5 rounded-full border border-sky-200">
+              {tocItems.length} 节
+            </span>
+          </span>
+          <span class="text-xs text-slate-500 font-normal">点击展开 / 收起</span>
+        </summary>
+        <nav aria-label="文章目录" class="mt-4 pt-3 border-t border-slate-200/80">
+          <ul class="space-y-1.5 text-xs sm:text-sm">
+            {tocItems.map((heading) => (
+              <li class={heading.depth === 3 ? 'pl-5' : ''}>
+                <a
+                  href={`#${heading.slug}`}
+                  class={`inline-flex items-center gap-1.5 hover:text-sky-600 transition-colors ${
+                    heading.depth === 2
+                      ? 'font-semibold text-slate-800'
+                      : 'text-slate-600'
+                  }`}
+                >
+                  <span class={heading.depth === 2 ? 'text-sky-500' : 'text-slate-400'}>
+                    {heading.depth === 2 ? '▸' : '·'}
+                  </span>
+                  <span>{heading.text}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </details>
+    )}
+
     <!-- 文章正文 (Markdown 渲染区域) -->
-    <article class="prose-custom max-w-none">
+    <article id="article-content-body" class="prose-custom max-w-none">
       <slot />
     </article>
 
@@ -131,16 +212,85 @@ const breadcrumbItems = [
         寻找晚高峰不卡顿、4K秒开的高速稳定梯子？
       </h3>
       <p class="text-sm text-slate-600 max-w-xl mx-auto">
-        欢迎查阅我们多地网络深度压测的《2027梯子推荐榜单》，全IEPL内网专线支持，无视网络封锁，支持ChatGPT与海外流媒体解锁。
+        欢迎查阅我们多地网络深度压测的《2027梯子推荐榜单》，全IEPL内网专线支持，无视网络封锁，支持ChatGPT/Claude与海外流媒体原生解锁。
       </p>
-      <div class="pt-2">
+      <div class="pt-2 flex flex-wrap items-center justify-center gap-3">
         <a
           href="/ranking/"
           class="inline-block px-6 py-3 rounded-xl font-bold text-sm bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white shadow-lg shadow-sky-500/20 transition-transform hover:scale-105"
         >
           查看 2027 梯子推荐排行榜 →
         </a>
+        <a
+          href="/comparison/"
+          class="inline-block px-5 py-3 rounded-xl font-bold text-sm bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition-colors"
+        >
+          对比 35 款参数与测速表
+        </a>
       </div>
     </div>
+
+    <!-- 相关文章推荐（增强站内内链与深度阅读） -->
+    {relatedPosts.length > 0 && (
+      <section class="mt-12 pt-8 border-t border-slate-200 space-y-5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">📚 延伸阅读 · 相关专业评测与教程</h2>
+          <a href="/posts/" class="text-xs sm:text-sm font-semibold text-sky-600 hover:text-sky-700">
+            全部文章 →
+          </a>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {relatedPosts.map((rel) => (
+            <a
+              href={`/posts/${rel.slug}/`}
+              class="glass-card rounded-xl p-4 flex flex-col justify-between hover:border-sky-400 transition-all group"
+            >
+              <div>
+                <div class="flex flex-wrap gap-1 mb-2">
+                  {rel.tags.slice(0, 2).map((tag) => (
+                    <span class="text-[10px] px-2 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 font-medium">
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+                <h3 class="text-sm font-bold text-slate-900 group-hover:text-sky-600 transition-colors line-clamp-2 mb-1.5">
+                  {rel.title}
+                </h3>
+                <p class="text-xs text-slate-500 line-clamp-2 leading-relaxed">
+                  {rel.description}
+                </p>
+              </div>
+              <div class="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+                <time datetime={rel.pubDate.toISOString().split('T')[0]}>
+                  {rel.pubDate.toISOString().split('T')[0]}
+                </time>
+                <span class="text-sky-600 font-semibold">阅读 →</span>
+              </div>
+            </a>
+          ))}
+        </div>
+      </section>
+    )}
   </div>
+
+  <!-- 实时阅读进度条计算脚本 -->
+  <script is:inline>
+    document.addEventListener('DOMContentLoaded', () => {
+      const bar = document.getElementById('article-reading-progress');
+      const body = document.getElementById('article-content-body');
+      if (!bar || !body) return;
+
+      const updateProgress = () => {
+        const rect = body.getBoundingClientRect();
+        const total = Math.max(1, body.offsetHeight - window.innerHeight * 0.6);
+        const passed = Math.min(total, Math.max(0, -rect.top + window.innerHeight * 0.2));
+        const pct = Math.min(100, Math.round((passed / total) * 100));
+        bar.style.width = `${pct}%`;
+      };
+
+      window.addEventListener('scroll', updateProgress, { passive: true });
+      window.addEventListener('resize', updateProgress, { passive: true });
+      updateProgress();
+    });
+  </script>
 </BaseLayout>

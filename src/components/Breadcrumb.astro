@@ -10,16 +10,24 @@ export interface Props {
 
 const { items } = Astro.props;
 
-// 生成 BreadcrumbList Schema.org
+// 生成 BreadcrumbList Schema.org（含首页根节点，与可视面包屑保持一致）
 const breadcrumbSchema = {
   '@context': 'https://schema.org',
   '@type': 'BreadcrumbList',
-  'itemListElement': items.map((item, index) => ({
-    '@type': 'ListItem',
-    'position': index + 1,
-    'name': item.name,
-    'item': item.url.startsWith('http') ? item.url : `https://tizituijian2027.blog${item.url}`,
-  })),
+  'itemListElement': [
+    {
+      '@type': 'ListItem',
+      'position': 1,
+      'name': '首页',
+      'item': 'https://tizituijian2027.blog/',
+    },
+    ...items.map((item, index) => ({
+      '@type': 'ListItem',
+      'position': index + 2,
+      'name': item.name,
+      'item': item.url.startsWith('http') ? item.url : `https://tizituijian2027.blog${item.url}`,
+    })),
+  ],
 };
 ---
 

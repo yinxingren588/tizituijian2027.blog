@@ -108,6 +108,20 @@ const otherLadders = LADDERS_DATA.filter((item) => item.rank !== 1);
       ))}
     </div>
   </div>
+
+  <!-- 无匹配结果空态提示 -->
+  <div id="ladder-empty-state" class="hidden p-10 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-3">
+    <div class="text-3xl">🔍</div>
+    <p class="text-sm font-bold text-slate-800">没有找到符合当前筛选条件的梯子品牌</p>
+    <p class="text-xs text-slate-500">请尝试清空搜索关键词或切换回“全部梯子”分类查看全部 {LADDERS_DATA.length} 款实测品牌。</p>
+    <button
+      type="button"
+      id="ladder-reset-filter"
+      class="px-4 py-2 rounded-xl text-xs font-bold bg-sky-500 hover:bg-sky-600 text-white transition-colors"
+    >
+      重置筛选条件
+    </button>
+  </div>
 </div>
 
 <!-- 多维筛选与即时搜索脚本 -->
@@ -119,6 +133,8 @@ const otherLadders = LADDERS_DATA.filter((item) => item.rank !== 1);
     const countIndicator = document.getElementById('card-count-indicator');
     const featuredWrapper = document.getElementById('featured-ladder-wrapper');
     const gridWrapper = document.getElementById('grid-ladders-wrapper');
+    const emptyState = document.getElementById('ladder-empty-state');
+    const resetBtn = document.getElementById('ladder-reset-filter');
 
     let currentFilter = 'all';
     let currentQuery = '';
@@ -159,21 +175,32 @@ const otherLadders = LADDERS_DATA.filter((item) => item.rank !== 1);
         gridWrapper.style.display = visibleGridCount === 0 ? 'none' : '';
       }
 
+      if (emptyState) {
+        emptyState.classList.toggle('hidden', visibleCount > 0);
+      }
+
       if (countIndicator) {
         countIndicator.innerText = `已筛选出 ${visibleCount} 款梯子`;
       }
     }
 
-    tabButtons.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        tabButtons.forEach((b) => {
+    function setActiveTab(filterVal) {
+      tabButtons.forEach((b) => {
+        const isTarget = b.getAttribute('data-filter') === filterVal;
+        if (isTarget) {
+          b.classList.remove('bg-white', 'text-slate-700', 'border', 'border-slate-200');
+          b.classList.add('bg-sky-500', 'text-white', 'shadow-md', 'shadow-sky-500/20');
+        } else {
           b.classList.remove('bg-sky-500', 'text-white', 'shadow-md', 'shadow-sky-500/20');
           b.classList.add('bg-white', 'text-slate-700', 'border', 'border-slate-200');
-        });
-        btn.classList.remove('bg-white', 'text-slate-700', 'border', 'border-slate-200');
-        btn.classList.add('bg-sky-500', 'text-white', 'shadow-md', 'shadow-sky-500/20');
+        }
+      });
+    }
 
+    tabButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
         currentFilter = btn.getAttribute('data-filter') || 'all';
+        setActiveTab(currentFilter);
         filterCards();
       });
     });
@@ -181,6 +208,29 @@ const otherLadders = LADDERS_DATA.filter((item) => item.rank !== 1);
     if (searchInput) {
       searchInput.addEventListener('input', (e) => {
         currentQuery = e.target.value.toLowerCase().trim();
+        filterCards();
+      });
+
+      // 支持 URL 参数 ?q=关键词 直达检索（兼容 Schema.org SearchAction）
+      const params = new URLSearchParams(window.location.search);
+      const q = params.get('q');
+      if (q && q.trim()) {
+        searchInput.value = q.trim();
+        currentQuery = q.toLowerCase().trim();
+        filterCards();
+        const rankingSec = document.getElementById('ranking');
+        if (rankingSec) {
+          rankingSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+    }
+
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        currentFilter = 'all';
+        currentQuery = '';
+        if (searchInput) searchInput.value = '';
+        setActiveTab('all');
         filterCards();
       });
     }

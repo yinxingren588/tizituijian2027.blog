@@ -13,6 +13,7 @@ export interface Props {
   publishedTime?: string;
   modifiedTime?: string;
   articleAuthor?: string;
+  noindex?: boolean;
   schemaJson?: Record<string, any> | Record<string, any>[];
 }
 
@@ -25,6 +26,7 @@ const {
   publishedTime,
   modifiedTime,
   articleAuthor,
+  noindex = false,
   schemaJson,
 } = Astro.props;
 ---
@@ -41,6 +43,7 @@ const {
       publishedTime={publishedTime}
       modifiedTime={modifiedTime}
       articleAuthor={articleAuthor}
+      noindex={noindex}
       schemaJson={schemaJson}
     />
   </head>
@@ -61,9 +64,41 @@ const {
     <!-- 底部全局版权与合规信息 -->
     <Footer />
 
-    <!-- 全局轻量交互脚本：优惠码复制与浮动提示 -->
+    <!-- 返回顶部悬浮按钮 -->
+    <button
+      type="button"
+      id="back-to-top-btn"
+      aria-label="返回顶部"
+      title="返回顶部"
+      class="fixed bottom-6 right-6 z-40 w-11 h-11 rounded-full bg-white/95 hover:bg-sky-500 text-slate-600 hover:text-white border border-slate-200 hover:border-sky-500 shadow-lg shadow-slate-900/10 flex items-center justify-center opacity-0 pointer-events-none translate-y-3 transition-all duration-200"
+    >
+      <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
+      </svg>
+    </button>
+
+    <!-- 全局轻量交互脚本：优惠码复制、浮动提示与返回顶部 -->
     <script is:inline>
       document.addEventListener('DOMContentLoaded', () => {
+        // 返回顶部按钮显示与平滑滚动
+        const backToTopBtn = document.getElementById('back-to-top-btn');
+        if (backToTopBtn) {
+          const toggleBackToTop = () => {
+            if (window.scrollY > 420) {
+              backToTopBtn.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-3');
+              backToTopBtn.classList.add('opacity-100', 'translate-y-0');
+            } else {
+              backToTopBtn.classList.add('opacity-0', 'pointer-events-none', 'translate-y-3');
+              backToTopBtn.classList.remove('opacity-100', 'translate-y-0');
+            }
+          };
+          window.addEventListener('scroll', toggleBackToTop, { passive: true });
+          toggleBackToTop();
+          backToTopBtn.addEventListener('click', () => {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+        }
+
         // 绑定优惠码一键复制
         document.querySelectorAll('[data-copy-coupon]').forEach((btn) => {
           btn.addEventListener('click', async (e) => {

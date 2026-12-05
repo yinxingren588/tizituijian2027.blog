@@ -3,15 +3,34 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import Breadcrumb from '../../components/Breadcrumb.astro';
 import ArticleCard from '../../components/ArticleCard.astro';
 import { getCollection } from 'astro:content';
-import { SITE_CONFIG } from '../../data/site';
 import '../../styles/global.css';
 
 const posts = await getCollection('blog');
 const sortedPosts = posts.sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
 
+// 统计高频标签用于顶部筛选
+const tagCountMap = new Map<string, number>();
+for (const p of sortedPosts) {
+  for (const t of p.data.tags) {
+    tagCountMap.set(t, (tagCountMap.get(t) || 0) + 1);
+  }
+}
+const popularTags = Array.from(tagCountMap.entries())
+  .sort((a, b) => b[1] - a[1])
+  .slice(0, 10)
+  .map(([tag]) => tag);
+
+const calcReadingMinutes = (body: string) => {
+  const plain = (body || '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/[#>*`|_\-\[\]()]/g, ' ')
+    .replace(/\s+/g, '');
+  return Math.max(3, Math.ceil(plain.length / 400));
+};
+
 const title = '2027梯子深度评测与实操教程专栏 | tizituijian2027.blog';
-const description = '精选2027年最新科学上网梯子测评、IEPL内网专线深度对比、翻墙避坑指南及Windows/Mac/iOS/Android全平台客户端配置实战教程。';
-const keywords = '2027梯子评测, 梯子推荐教程, Clash配置, Shadowrocket小火箭, 翻墙避坑, IPLC专线解析';
+const description = '精选2027年最新科学上网梯子测评、IEPL内网专线深度对比、VLESS Reality/Hysteria 2 协议解析、Clash/Sing-box 分流与防 DNS 泄漏实战教程。';
+const keywords = '2027梯子评测, 梯子推荐教程, Clash配置, Shadowrocket小火箭, VLESS Reality, Hysteria 2, Sing-box分流, IPLC专线解析';
 
 const breadcrumbItems = [
   { name: '评测文章专栏', url: '/posts/' },
@@ -19,32 +38,81 @@ const breadcrumbItems = [
 ---
 
 <BaseLayout title={title} description={description} keywords={keywords}>
-  <div class="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
     <Breadcrumb items={breadcrumbItems} />
 
     <header class="my-6 pb-6 border-b border-slate-200">
       <div class="inline-flex items-center space-x-2 text-xs font-semibold text-sky-700 bg-sky-50 px-3 py-1 rounded-full border border-sky-200 mb-3">
-        <span>📚 科学上网知识库</span>
+        <span>📚 科学上网知识库 · 共 {sortedPosts.length} 篇深度原创</span>
       </div>
       <h1 class="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight">
         2027 梯子评测与技术教程
       </h1>
-      <p class="text-slate-600 text-sm sm:text-base mt-3 max-w-2xl leading-relaxed">
-        涵盖梯子选购避坑原则、协议性能对比、跨国网络延迟测速分析与各大客户端工具详细配置指引，助您轻松驾驭全球互联网。
+      <p class="text-slate-600 text-sm sm:text-base mt-3 max-w-3xl leading-relaxed">
+        涵盖梯子选购避坑原则、Shadowsocks 2022 / VLESS Reality / Hysteria 2 协议深度对比、跨国网络延迟测速分析、Clash Verge Rev / Sing-box 分流防泄漏与软路由透明代理实战指引。
       </p>
     </header>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 my-10">
+    <!-- 文章搜索与标签筛选栏 -->
+    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm mb-8 space-y-3">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2" id="post-tag-tabs">
+          <button
+            type="button"
+            class="post-tag-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-500 text-white shadow-sm transition-all"
+            data-tag="all"
+          >
+            全部文章 ({sortedPosts.length})
+          </button>
+          {popularTags.map((tag) => (
+            <button
+              type="button"
+              class="post-tag-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition-all"
+              data-tag={tag.toLowerCase()}
+            >
+              #{tag}
+            </button>
+          ))}
+        </div>
+
+        <div class="relative w-full md:w-64 shrink-0">
+          <input
+            type="text"
+            id="post-search-input"
+            placeholder="搜索文章标题或关键词..."
+            class="w-full bg-slate-50 text-slate-900 placeholder-slate-400 text-xs sm:text-sm rounded-xl px-3 py-2 pl-9 border border-slate-200 focus:bg-white focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+          />
+          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between text-xs text-slate-500 pt-2 border-t border-slate-100">
+        <span>💡 按专题标签或关键词快速定位协议解析、客户端调优或晚高峰测评报告。</span>
+        <span class="font-mono text-sky-600 font-semibold" id="post-count-indicator">显示 {sortedPosts.length} 篇文章</span>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 my-8" id="posts-grid">
       {sortedPosts.map((post) => (
         <ArticleCard
           title={post.data.title}
           description={post.data.description}
           pubDate={post.data.pubDate}
+          updatedDate={post.data.updatedDate}
           slug={post.slug}
           author={post.data.author}
           tags={post.data.tags}
+          readingMinutes={calcReadingMinutes(post.body)}
         />
       ))}
+    </div>
+
+    <div id="post-empty-state" class="hidden p-10 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-2 my-8">
+      <div class="text-3xl">📭</div>
+      <p class="text-sm font-bold text-slate-800">未匹配到相关文章</p>
+      <p class="text-xs text-slate-500">请尝试更换搜索词或切换回“全部文章”。</p>
     </div>
 
     <!-- 底部回到榜单 CTA -->
@@ -63,4 +131,57 @@ const breadcrumbItems = [
       </a>
     </div>
   </div>
+
+  <script is:inline>
+    document.addEventListener('DOMContentLoaded', () => {
+      const tagBtns = document.querySelectorAll('.post-tag-btn');
+      const searchInput = document.getElementById('post-search-input');
+      const cards = document.querySelectorAll('[data-article-card]');
+      const countEl = document.getElementById('post-count-indicator');
+      const emptyEl = document.getElementById('post-empty-state');
+
+      let activeTag = 'all';
+      let query = '';
+
+      function applyFilter() {
+        let count = 0;
+        cards.forEach((card) => {
+          const tags = (card.getAttribute('data-tags') || '').split(',');
+          const searchStr = card.getAttribute('data-search') || '';
+          const matchTag = activeTag === 'all' || tags.includes(activeTag);
+          const matchQuery = !query || searchStr.includes(query);
+
+          if (matchTag && matchQuery) {
+            card.style.display = '';
+            count++;
+          } else {
+            card.style.display = 'none';
+          }
+        });
+
+        if (countEl) countEl.innerText = `显示 ${count} 篇文章`;
+        if (emptyEl) emptyEl.classList.toggle('hidden', count > 0);
+      }
+
+      tagBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          tagBtns.forEach((b) => {
+            b.classList.remove('bg-sky-500', 'text-white', 'shadow-sm');
+            b.classList.add('bg-white', 'text-slate-700', 'border', 'border-slate-200');
+          });
+          btn.classList.remove('bg-white', 'text-slate-700', 'border', 'border-slate-200');
+          btn.classList.add('bg-sky-500', 'text-white', 'shadow-sm');
+          activeTag = btn.getAttribute('data-tag') || 'all';
+          applyFilter();
+        });
+      });
+
+      if (searchInput) {
+        searchInput.addEventListener('input', (e) => {
+          query = e.target.value.toLowerCase().trim();
+          applyFilter();
+        });
+      }
+    });
+  </script>
 </BaseLayout>

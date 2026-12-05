@@ -6,12 +6,41 @@ export async function getStaticPaths() {
   const posts = await getCollection('blog');
   return posts.map((post) => ({
     params: { slug: post.slug },
-    props: { post },
+    props: { post, allPosts: posts },
   }));
 }
 
-const { post } = Astro.props;
-const { Content } = await post.render();
+const { post, allPosts } = Astro.props;
+const { Content, headings } = await post.render();
+
+// 统计文章字数与预计阅读时间（中英文混合按约 400 字/分钟估算）
+const plainText = (post.body || '')
+  .replace(/```[\s\S]*?```/g, ' ')
+  .replace(/[#>*`|_\-\[\]()]/g, ' ')
+  .replace(/\s+/g, '');
+const wordCount = plainText.length;
+const readingMinutes = Math.max(3, Math.ceil(wordCount / 400));
+
+// 基于标签重合度与发布时间计算 3 篇相关文章
+const currentTags = new Set(post.data.tags);
+const relatedPosts = allPosts
+  .filter((p) => p.slug !== post.slug)
+  .map((p) => {
+    const overlap = p.data.tags.filter((t) => currentTags.has(t)).length;
+    return { post: p, score: overlap };
+  })
+  .sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    return b.post.data.pubDate.valueOf() - a.post.data.pubDate.valueOf();
+  })
+  .slice(0, 3)
+  .map(({ post: p }) => ({
+    slug: p.slug,
+    title: p.data.title,
+    description: p.data.description,
+    pubDate: p.data.pubDate,
+    tags: p.data.tags,
+  }));
 ---
 
 <ArticleLayout
@@ -21,6 +50,10 @@ const { Content } = await post.render();
   updatedDate={post.data.updatedDate}
   author={post.data.author}
   tags={post.data.tags}
+  headings={headings}
+  wordCount={wordCount}
+  readingMinutes={readingMinutes}
+  relatedPosts={relatedPosts}
 >
   <Content />
 </ArticleLayout>
